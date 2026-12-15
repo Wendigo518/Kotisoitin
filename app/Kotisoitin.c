@@ -1,4 +1,6 @@
+#ifndef UNICODE
 #define UNICODE
+#endif
 #include <windows.h>
 #include <wchar.h>
 static wchar_t dir[32768], exe[32768], cmd[32768];
@@ -53,7 +55,7 @@ static int fail(void){
     const wchar_t *text=versions[1].message;
     for(int i=0;i<sizeof(versions)/sizeof(versions[0]);i++)
         if(!wcsncmp(versions[i].id,lang,2)){text=versions[i].message;break;}
-    MessageBoxW(NULL,text,L"Kotisoitin 3.0",MB_OK|MB_ICONERROR);
+    MessageBoxW(NULL,text,L"Kotisoitin 3.0.2",MB_OK|MB_ICONERROR);
     return 1;
 }
 int WINAPI wWinMain(HINSTANCE current,HINSTANCE prev,LPWSTR args,int show){

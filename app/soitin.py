@@ -114,7 +114,7 @@ class Incoming:
         return self.r.read(n)
 
 def compressed(t,r,head):
-    import av,tempfile,contextlib
+    import tempfile,contextlib
     length=getattr(r,'length',None)
     if length is not None:length+=len(head)
     offset=0
@@ -163,52 +163,75 @@ def compressed(t,r,head):
                     self.pos=base+offset
                     return self.pos
             src=MediaFile()
-        container=stack.enter_context(av.open(src,format=kind,options={'protocol_whitelist':'none','analyzeduration':'1200000','probesize':'524288'}))
-        if not container.streams.audio:raise ValueError(tr('error')+' · PCM / 2 ch')
-        stream=container.streams.audio[0]
-        codec=stream.codec_context
-        name=codec.name
-        labels={'mp3':'MP3','mp3float':'MP3','aac':'AAC / M4A' if kind=='mov' else 'AAC','vorbis':'Ogg Vorbis','opus':'Ogg Opus'}
-        if name not in labels:raise ValueError(tr('error')+' · PCM / 2 ch')
-        t.label=labels[name]
-        for k,v in {**container.metadata,**stream.metadata}.items():
-            if k.lower() in ('artist','album','title') and v:t.tags[k.lower()]=v
-        if stream.duration and stream.time_base:t.duration=float(stream.duration*stream.time_base)
-        elif container.duration:t.duration=container.duration/av.time_base
-        elif length and codec.bit_rate:t.duration=max(0,(length-offset)*8/codec.bit_rate)
-        try:
-            res=next(x for x in ET.fromstring(t.meta).iter() if 'duration' in x.attrib)
-            h,m,s=res.get('duration').split(':')
-            seconds=int(h)*3600+int(m)*60+float(s)
-            if 0<seconds<86400:t.duration=seconds
-        except (ET.ParseError,StopIteration,ValueError):pass
-        converter=None
+        import ctypes as ct
+        lib=ct.CDLL(str(Path(__file__).with_name('kotiaudio.dll' if sys.platform=='win32' else 'kotiaudio.so')))
+        ptr=ct.c_void_p
+        integer=ct.c_int
+        wide=ct.c_int64
+        Read=ct.CFUNCTYPE(integer,ptr,ptr,integer)
+        Seek=ct.CFUNCTYPE(wide,ptr,wide,integer)
+        Write=ct.CFUNCTYPE(integer,ptr,integer,integer)
+        Tag=ct.CFUNCTYPE(None,ct.c_char_p,ct.c_char_p)
+        decode=lib.decode_audio
+        decode.argtypes=[ct.c_char_p,integer,Read,Seek,Write,Tag]
+        decode.restype=integer
+        target=0 if exclusive else int(sd.query_devices(device_id)['default_samplerate'])
         pending=bytearray()
         total=0
-        def emit(frame):
+        failures=[]
+        @Read
+        def read(_,dest,count):
+            try:
+                data=src.read(count)
+                if not data:return -541478725 # AVERROR_EOF
+                ct.memmove(dest,data,len(data))
+                return len(data)
+            except Exception as e:
+                failures.append(e)
+                return -5
+        @Seek
+        def seek(_,off,mode):
+            try:
+                if mode & 65536:return length if length is not None else -1
+                return src.seek(off,mode & 3)
+            except Exception:return -1
+        @Write
+        def write(data,size,rate):
             nonlocal total
-            for block in converter.resample(frame):
-                total+=block.samples
-                pending.extend(bytes(block.planes[0])[:block.samples*8])
+            try:
+                if t is not track and t is not following:return 0
+                if not rate:
+                    t.cover=ct.string_at(data,size)
+                    return 1
+                t.rate=rate
+                t.hz=target or rate
+                total+=size//8
+                pending.extend(ct.string_at(data,size))
                 while len(pending)>=32768:
-                    if not t.put(bytes(pending[:32768])):return False
+                    if not t.put(bytes(pending[:32768])):return 0
                     del pending[:32768]
-            return True
-        covers=[v for v in container.streams.video if v.codec_context.name in ('mjpeg','png') and v.disposition & av.stream.Disposition.attached_pic]
-        for packet in container.demux(stream,*covers):
-            if t is not track and t is not following:return
-            if packet.stream.index!=stream.index:
-                if 0<packet.size<=6000000:t.cover=bytes(packet)
-                continue
-            for frame in packet.decode():
-                if converter is None:
-                    if len(frame.layout.channels)>2:raise ValueError(tr('error')+' · 1–2 ch')
-                    t.rate=frame.sample_rate
-                    t.hz=48000 if classic else t.rate if exclusive else int(sd.query_devices(device_id)['default_samplerate'])
-                    converter=av.AudioResampler(format='flt' if classic else 's32',layout='stereo',rate=t.hz)
-                if not emit(frame):return
-        if converter is None:raise ValueError(tr('error')+' · PCM / 2 ch')
-        if not emit(None):return
+                return 1
+            except Exception as e:
+                failures.append(e)
+                return 0
+        @Tag
+        def tag(key,val):
+            k=key.decode('utf8','replace').lower()
+            v=val.decode('utf8','replace')
+            if k in ('artist','album','title') and v:t.tags[k]=v
+            if k=='@codec':t.label={'mp3float':'MP3','aac':'AAC / M4A' if kind=='mov' else 'AAC','vorbis':'Ogg Vorbis','opus':'Ogg Opus'}.get(v,kind.upper())
+            if k=='@ms' and v.isdecimal() and len(v)<16:
+                t.duration=int(v)/1000
+                try:
+                    res=next(x for x in ET.fromstring(t.meta).iter() if 'duration' in x.attrib)
+                    h,m,s=res.get('duration').split(':')
+                    seconds=int(h)*3600+int(m)*60+float(s)
+                    if 0<seconds<86400:t.duration=seconds
+                except (ET.ParseError,StopIteration,ValueError):pass
+        result=decode(kind.encode(),target,read,seek if kind=='mov' else Seek(),write,tag)
+        if t is not track and t is not following:return
+        if failures:raise failures[0]
+        if result or not total:raise ValueError(tr('error')+' · '+kind.upper()+' · 1–2 ch')
         if pending:t.put(bytes(pending))
         t.duration=total/t.hz
 
@@ -512,7 +535,7 @@ device='urn:schemas-upnp-org:device:MediaRenderer:1'
 targets=['upnp:rootdevice',uid,device,*services.values()]
 ver='<specVersion><major>1</major><minor>0</minor></specVersion>'
 listing=''.join(f'<service><serviceType>{v}</serviceType><serviceId>urn:upnp-org:serviceId:{k}</serviceId><SCPDURL>/{k}.xml</SCPDURL><controlURL>/{k}</controlURL><eventSubURL>/{k}</eventSubURL></service>' for k,v in services.items())
-desc=f'<root xmlns="urn:schemas-upnp-org:device-1-0">{ver}<device><deviceType>{device}</deviceType><friendlyName>Kotisoitin</friendlyName><manufacturer>Kotisoitin</manufacturer><modelName>Kotisoitin 3.0.1</modelName><UDN>{uid}</UDN><serviceList>{listing}</serviceList></device></root>'
+desc=f'<root xmlns="urn:schemas-upnp-org:device-1-0">{ver}<device><deviceType>{device}</deviceType><friendlyName>Kotisoitin</friendlyName><manufacturer>Kotisoitin</manufacturer><modelName>Kotisoitin 3.0.2</modelName><UDN>{uid}</UDN><serviceList>{listing}</serviceList></device></root>'
 actions={
  A:dict(SetNextAVTransportURI='NextURI NextURIMetaData|',SetAVTransportURI='CurrentURI CurrentURIMetaData|',Play='Speed|',Pause='|',Stop='|',
  GetTransportInfo='|CurrentTransportState CurrentTransportStatus CurrentSpeed',
@@ -603,7 +626,7 @@ def events(sid,k,url,peer):
 
 envelope='<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>{}</s:Body></s:Envelope>'
 class Handler(http.server.BaseHTTPRequestHandler):
-    def version_string(self):return 'Kotisoitin/3.0.1'
+    def version_string(self):return 'Kotisoitin/3.0.2'
     def log_message(self,*args): pass
     def setup(self):
         super().setup()
@@ -936,7 +959,7 @@ class Window(W.QWidget):
         global device_id,exclusive,classic
         super().__init__()
         self.setFocusPolicy(Q.Qt.StrongFocus)
-        self.setWindowTitle('Kotisoitin 3.0.1')
+        self.setWindowTitle('Kotisoitin 3.0.2')
         size=prefs.get('size',[850,700])
         if isinstance(size,list) and len(size)==2 and all(isinstance(v,int) for v in size):self.resize(max(700,min(size[0],3840)),max(590,min(size[1],2160)))
         self.baseStyle="""
