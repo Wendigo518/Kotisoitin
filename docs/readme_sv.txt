@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.1    •    Svenska
+﻿Kotisoitin 3.0.2    •    Svenska
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
