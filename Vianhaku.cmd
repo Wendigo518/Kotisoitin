@@ -1,5 +1,5 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Kotisoitin 3.0.1
+title Kotisoitin 3.0.2
 "%~dp0app\python.exe" -B -u "%~dp0app\soitin.py"
 pause

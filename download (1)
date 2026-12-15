@@ -1,0 +1,13 @@
+settings.json*
+*.lock
+*.log
+*.zip
+*.exe
+*.obj
+__pycache__/
+.venv/
+build/
+dist/
+*.dll
+*.so
+*.tar.xz
