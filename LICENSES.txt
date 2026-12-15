@@ -1,0 +1,28 @@
+Kotisoitin 3.0.1 | Third-party software
+
+See app/LICENSE.txt for Python and the respective .dist-info folders under app for package notices and licenses. See also GPL-3, LGPL-3 and LGPL-2.1 in this folder. Third-party components retain their own licenses. The LGPL libraries may be replaced with compatible modified versions. Reverse engineering for debugging such modifications is permitted.
+
+Python 3.13.12
+https://www.python.org/downloads/release/python-31312/
+Qt / PySide6 / Shiboken 6.12.1
+https://download.qt.io/archive/qt/6.12/6.12.1/
+https://download.qt.io/official_releases/QtForPython/
+PyAV 16.1.0 / FFmpeg
+https://github.com/PyAV-Org/PyAV/tree/v16.1.0
+https://github.com/PyAV-Org/pyav-ffmpeg
+https://ffmpeg.org/legal.html
+https://github.com/spatialaudio/python-sounddevice
+https://pypi.org/project/miniaudio/
+https://pypi.org/project/audioop-lts/
+https://pypi.org/project/cffi/
+https://pypi.org/project/pycparser/
+https://pypi.org/project/numpy/
+
+PortAudio | https://www.portaudio.com/license.html
+Copyright (c) 1999-2006 Ross Bencina and Phil Burk
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
