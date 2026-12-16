@@ -67,25 +67,119 @@ output=''
 following=None
 volume=max(0,min(100,prefs.get('volume',60))) if isinstance(prefs.get('volume'),int) else 60
 mute=bool(prefs.get('mute',False))
+import ssl
+from urllib.parse import urljoin, quote
+from functools import lru_cache
+
+def windows_name():
+    if os.name=='nt':
+        import ctypes
+        buf=ctypes.create_unicode_buffer(256)
+        size=ctypes.c_ulong(len(buf))
+        if ctypes.windll.kernel32.GetComputerNameExW(1,buf,ctypes.byref(size)):
+            return buf.value
+    try:return os.environ.get('COMPUTERNAME') or socket.gethostname().split('.')[0]
+    except OSError:return ''
+
+def media_parts(url,peer):
+    if not url or len(url)>16384 or any(ord(ch)<32 for ch in url) or '\\' in url:
+        raise ValueError('URL')
+    u=urlsplit(url)
+    if u.scheme not in ('http','https') or not u.hostname or u.username is not None or '%' in u.hostname:
+        raise ValueError('URL')
+    port=u.port if u.port is not None else (443 if u.scheme=='https' else 80)
+    phone=u.hostname==peer and u.scheme=='http'
+    if not 0<port<=65535 or (not phone and port!=(443 if u.scheme=='https' else 80)):
+        raise ValueError('URL')
+    return u,port,phone
+
+def public_connection(address,timeout,source_address=None):
+    # Connect to the checked numeric address. HTTPS retains the original SNI and certificate name.
+    last=None
+    for family,kind,proto,_,addr in socket.getaddrinfo(*address,type=socket.SOCK_STREAM):
+        ip=ipaddress.ip_address(addr[0])
+        if (not ip.is_global or ip.is_multicast or ip.is_reserved or
+            (ip.version==6 and (ip.ipv4_mapped or ip.sixtofour or ip.teredo))):
+            continue
+        sock=socket.socket(family,kind,proto)
+        try:
+            sock.settimeout(timeout)
+            sock.connect(addr)
+            return sock
+        except OSError as exc:
+            last=exc
+            sock.close()
+    raise last or ValueError('IP')
+
+@lru_cache(maxsize=1)
+def tls_context():
+    return ssl.create_default_context()
+
+def fetch_media(url,peer):
+    remote=False
+    secure=False
+    for _ in range(6):
+        u,port,phone=media_parts(url,peer)
+        if (remote and phone) or (secure and u.scheme!='https'):
+            raise ValueError(tr('error')+' · HTTP redirect')
+        remote=not phone
+        secure=u.scheme=='https'
+        host=u.hostname.encode('idna').decode('ascii')
+        if secure:
+            c=http.client.HTTPSConnection(host,port,timeout=15,context=tls_context())
+        else:
+            c=http.client.HTTPConnection(host,port,timeout=15)
+        if remote:c._create_connection=public_connection
+        path=quote(u.path or '/',safe="/!$&'()*+,;=:@%~-._")
+        if u.query:path+='?'+quote(u.query,safe="/?!$&'()*+,;=:@%~-._[]")
+        try:
+            c.request('GET',path,headers={'User-Agent':'Kotisoitin/3.1.1','Accept':'*/*','Accept-Encoding':'identity'})
+            r=c.getresponse()
+            if r.status in (200,206):return c,r
+            loc=r.getheader('Location')
+            status=r.status
+            r.close()
+            if status not in (301,302,303,307,308) or not loc:
+                raise ValueError(tr('error')+' · HTTP '+str(status))
+            url=urljoin(url,loc)
+        except Exception:
+            c.close()
+            raise
+        c.close()
+    raise ValueError(tr('error')+' · HTTP redirect')
+
 def tags(t):
     try:
-        for el in ET.fromstring(t.meta).iter():
+        meta=t.meta.strip()
+        if meta.startswith('&lt;'):
+            from html import unescape
+            meta=unescape(meta)
+        for el in ET.fromstring(meta).iter():
             key=el.tag.split('}')[-1]
-            if key in ['title','artist','creator','album','albumArtURI'] and el.text:
-                t.tags[key]=el.text
-    except ET.ParseError: pass
+            val=(el.text or '').strip()
+            if not val:continue
+            if key in ('title','artist','creator','album'):t.tags[key]=val
+            if key.lower()=='albumarturi' or (key=='res' and 'image/' in el.get('protocolInfo','').lower()):
+                image=urljoin(t.url,val)
+                if image not in t.images and len(t.images)<4:
+                    t.images.append(image)
+                    t.tags.setdefault('albumArtURI',image)
+    except (ValueError,ET.ParseError):pass
 
 def artwork(t):
-    try:
-        c,path=endpoint(t.tags['albumArtURI'],t.peer)
+    for image in t.images:
+        if t is not track and t is not following:return
         try:
-            c.request('GET',path)
-            r=c.getresponse()
-            if r.status==200:
+            c,r=fetch_media(image,t.peer)
+            try:
+                if r.length is not None and r.length>6000000:continue
                 data=r.read(6000001)
-                if len(data)<=6000000: t.cover=data
-        finally: c.close()
-    except Exception: pass
+                if len(data)>6000000:continue
+                if data.startswith((b'\xff\xd8',b'\x89PNG\r\n\x1a\n')) or (data.startswith(b'RIFF') and data[8:12]==b'WEBP'):
+                    t.cover=data
+                    return
+            finally:r.close();c.close()
+        except Exception:continue
 
 def metadata(t,kind,b):
     if kind==4:
@@ -241,6 +335,7 @@ class Track:
         self.label='♪'
         self.tags={}
         self.cover=None
+        self.images=[]
         tags(self)
         self.state='STOPPED' if url else 'NO_MEDIA_PRESENT'
         self.frames=self.duration=self.bits=self.rate=0
@@ -257,16 +352,13 @@ class Track:
             except queue.Full: pass
         return False
     def load(self):
-        c=None
+        c=r=None
         try:
             if self.url=='test:local':
                 c=r=Path(__file__).with_name('testi.flac').open('rb')
             else:
-                c,path=endpoint(self.url,self.peer)
-                if 'albumArtURI' in self.tags: task(artwork,self)
-                c.request('GET',path)
-                r=c.getresponse()
-                if r.status not in (200,206): raise ValueError(r.status)
+                if self.images:task(artwork,self)
+                c,r=fetch_media(self.url,self.peer)
             head=r.read(42)
             if not head.startswith(b'fLaC'):
                 compressed(self,r,head)
@@ -298,6 +390,7 @@ class Track:
                 if not self.put(block.tobytes()): return
         except Exception as e: self.error=str(e) if str(e).startswith(tr('error')) else tr('error')+' · '+self.label+' · '+type(e).__name__
         finally:
+            if r is not None and r is not c:r.close()
             if c: c.close()
             self.put(None)
             self.loaded=True
@@ -529,13 +622,15 @@ def clock(s):
 
 A,R,C='AVTransport','RenderingControl','ConnectionManager'
 services={k:'urn:schemas-upnp-org:service:'+k+':1' for k in (A,R,C)}
-sink=','.join('http-get:*:'+m+':*' for m in ['audio/flac','audio/x-flac','audio/FLAC','audio/mpeg','audio/mp3','audio/x-mp3','audio/aac','audio/aacp','audio/x-aac','audio/vnd.dlna.adts','audio/mp4','audio/m4a','audio/x-m4a','audio/ogg','audio/x-ogg','application/ogg','audio/vorbis','audio/opus'])
-uid='uuid:'+instance_id
+sink=','.join(proto+':*:'+m+':*' for proto in ('http-get','https-get') for m in ['audio/flac','audio/x-flac','audio/FLAC','audio/mpeg','audio/mp3','audio/x-mp3','audio/aac','audio/aacp','audio/x-aac','audio/vnd.dlna.adts','audio/mp4','audio/m4a','audio/x-m4a','audio/ogg','audio/x-ogg','application/ogg','audio/vorbis','audio/opus'])
+computer=windows_name()
+friendly=('Kotisoitin - '+computer) if computer else 'Kotisoitin'
+uid='uuid:'+str(uuid.uuid5(uuid.UUID(instance_id),computer.casefold()))
 device='urn:schemas-upnp-org:device:MediaRenderer:1'
 targets=['upnp:rootdevice',uid,device,*services.values()]
 ver='<specVersion><major>1</major><minor>0</minor></specVersion>'
 listing=''.join(f'<service><serviceType>{v}</serviceType><serviceId>urn:upnp-org:serviceId:{k}</serviceId><SCPDURL>/{k}.xml</SCPDURL><controlURL>/{k}</controlURL><eventSubURL>/{k}</eventSubURL></service>' for k,v in services.items())
-desc=f'<root xmlns="urn:schemas-upnp-org:device-1-0">{ver}<device><deviceType>{device}</deviceType><friendlyName>Kotisoitin</friendlyName><manufacturer>Kotisoitin</manufacturer><modelName>Kotisoitin 3.0.2</modelName><UDN>{uid}</UDN><serviceList>{listing}</serviceList></device></root>'
+desc=f'<root xmlns="urn:schemas-upnp-org:device-1-0">{ver}<device><deviceType>{device}</deviceType><friendlyName>{escape(friendly)}</friendlyName><manufacturer>Kotisoitin</manufacturer><modelName>Kotisoitin 3.1.1</modelName><UDN>{uid}</UDN><serviceList>{listing}</serviceList></device></root>'
 actions={
  A:dict(SetNextAVTransportURI='NextURI NextURIMetaData|',SetAVTransportURI='CurrentURI CurrentURIMetaData|',Play='Speed|',Pause='|',Stop='|',
  GetTransportInfo='|CurrentTransportState CurrentTransportStatus CurrentSpeed',
@@ -571,13 +666,13 @@ def call(k,a,p,peer):
     t=track
     count=int(bool(t.url))
     if a=='SetNextAVTransportURI':
-        url=p['NextURI']
-        if url: endpoint(url,peer)
+        url=p['NextURI'].strip()
+        if url: media_parts(url,peer)
         following=Track(url,peer,p.get('NextURIMetaData','')) if url else None
         if following: task(following.load)
     elif a=='SetAVTransportURI':
-        url=p['CurrentURI']
-        if url: endpoint(url,peer)
+        url=p['CurrentURI'].strip()
+        if url: media_parts(url,peer)
         following=None
         track=Track(url,peer,p.get('CurrentURIMetaData',''))
     elif a=='Play':
@@ -593,10 +688,13 @@ def call(k,a,p,peer):
     elif a=='SetVolume' and not exclusive: volume=max(0,min(100,int(p['DesiredVolume'])))
     elif a=='SetMute': mute=p['DesiredMute'].lower() in ('true','1','yes')
 
+    # Temporary stream links and their metadata belong to the controller.
+    uri,meta=(t.url,t.meta) if t.peer==peer else ('','')
+    nxt=following if following and following.peer==peer else None
     return dict(GetVolume=[100 if exclusive else volume],GetMute=[int(mute)],GetProtocolInfo=['',sink],GetCurrentConnectionIDs=['0'],
         GetCurrentConnectionInfo=[0,0,sink.split(',')[0],'',-1,'Input','OK'],
-        GetTransportInfo=[t.state,'OK',1],GetPositionInfo=[count,clock(t.duration),t.meta,t.url,clock(t.frames/(t.hz or 1)),clock(t.frames/(t.hz or 1)),-1,-1],
-        GetMediaInfo=[count,clock(t.duration),t.url,t.meta,following.url if following else '',following.meta if following else '','NETWORK','NOT_IMPLEMENTED','NOT_IMPLEMENTED'],
+        GetTransportInfo=[t.state,'OK',1],GetPositionInfo=[count,clock(t.duration),meta,uri,clock(t.frames/(t.hz or 1)),clock(t.frames/(t.hz or 1)),-1,-1],
+        GetMediaInfo=[count,clock(t.duration),uri,meta,nxt.url if nxt else '',nxt.meta if nxt else '','NETWORK','NOT_IMPLEMENTED','NOT_IMPLEMENTED'],
         GetDeviceCapabilities=['NETWORK','NOT_IMPLEMENTED','NOT_IMPLEMENTED'],GetTransportSettings=['NORMAL','NOT_IMPLEMENTED'],
         GetCurrentTransportActions=['Pause,Stop' if t.state=='PLAYING' else 'Play,Stop']).get(a,[])
 
@@ -609,7 +707,7 @@ def events(sid,k,url,peer):
             body=f'<e:property><SourceProtocolInfo/></e:property><e:property><SinkProtocolInfo>{sink}</SinkProtocolInfo></e:property><e:property><CurrentConnectionIDs>0</CurrentConnectionIDs></e:property>'
         else:
             ns='AVT' if k==A else 'RCS'
-            values=f'<CurrentTrackURI val="{escape(track.url, {chr(34): "&quot;"})}"/><TransportState val="{track.state}"/><CurrentTrackDuration val="{clock(track.duration)}"/>' if k==A else f'<Volume channel="Master" val="{100 if exclusive else volume}"/><Mute channel="Master" val="{int(mute)}"/>'
+            values=f'<CurrentTrackURI val="{escape(track.url if track.peer==peer else str(), {chr(34): "&quot;"})}"/><TransportState val="{track.state}"/><CurrentTrackDuration val="{clock(track.duration)}"/>' if k==A else f'<Volume channel="Master" val="{100 if exclusive else volume}"/><Mute channel="Master" val="{int(mute)}"/>'
             change=f'<Event xmlns="urn:schemas-upnp-org:metadata-1-0/{ns}/"><InstanceID val="0">{values}</InstanceID></Event>'
             body='<e:property><LastChange>'+escape(change)+'</LastChange></e:property>'
         if body!=last:
@@ -626,7 +724,7 @@ def events(sid,k,url,peer):
 
 envelope='<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>{}</s:Body></s:Envelope>'
 class Handler(http.server.BaseHTTPRequestHandler):
-    def version_string(self):return 'Kotisoitin/3.0.2'
+    def version_string(self):return 'Kotisoitin/3.1.1'
     def log_message(self,*args): pass
     def setup(self):
         super().setup()
@@ -953,13 +1051,58 @@ class Backdrop(W.QWidget):
             p.fillRect(self.rect(),grad)
         p.end()
 
+def transport_key(action='Toggle',active_only=False):
+    with lock:
+        if not track.url or (active_only and track.state not in ('PLAYING','PAUSED_PLAYBACK')):
+            return
+        if track.url=='test:local' and exclusive:return
+        if action=='Toggle':action='Pause' if track.state=='PLAYING' else 'Play'
+        call(A,action,{},'PC')
+
+class MediaKeys(Q.QAbstractNativeEventFilter):
+    # Register only VK_MEDIA_PLAY_PAUSE, only for the lifetime of a playback session.
+    key_id=0x4B53
+    def __init__(self,window):
+        super().__init__()
+        import ctypes
+        from ctypes import wintypes
+        self.window=window
+        self.user=ctypes.windll.user32
+        self.msg=wintypes.MSG
+        self.registered=False
+        self.wanted=False
+    def sync(self,active):
+        if active==self.wanted:return
+        self.wanted=active
+        if active:
+            self.registered=bool(self.user.RegisterHotKey(None,self.key_id,0x4000,0xB3))
+        elif self.registered:
+            self.user.UnregisterHotKey(None,self.key_id)
+            self.registered=False
+    def close(self):
+        self.sync(False)
+        Q.QCoreApplication.instance().removeNativeEventFilter(self)
+    def nativeEventFilter(self,eventType,message):
+        if bytes(eventType) not in (b'windows_generic_MSG',b'windows_dispatcher_MSG'):
+            return False,0
+        m=self.msg.from_address(int(message))
+        if m.message==0x0312 and m.wParam==self.key_id and self.registered:
+            transport_key(active_only=True)
+            return True,0
+        if m.message==0x0319 and W.QApplication.activeWindow() is self.window:
+            action={14:'Toggle',46:'Play',47:'Pause'}.get((m.lParam>>16)&0xfff)
+            if action:
+                transport_key(action)
+                return True,1
+        return False,0
+
 class Window(W.QWidget):
     old=None
     def __init__(self,ip):
         global device_id,exclusive,classic
         super().__init__()
         self.setFocusPolicy(Q.Qt.StrongFocus)
-        self.setWindowTitle('Kotisoitin 3.0.2')
+        self.setWindowTitle('Kotisoitin 3.1.1')
         size=prefs.get('size',[850,700])
         if isinstance(size,list) and len(size)==2 and all(isinstance(v,int) for v in size):self.resize(max(700,min(size[0],3840)),max(590,min(size[1],2160)))
         self.baseStyle="""
@@ -1052,7 +1195,7 @@ class Window(W.QWidget):
             layout=W.QHBoxLayout(box);layout.setContentsMargins(0,0,0,0);layout.setSpacing(12)
             return layout
         r=strip()
-        self.play=button(r,'…',lambda:control('Pause' if track.state=='PLAYING' else 'Play'))
+        self.play=button(r,'…',lambda:transport_key())
         self.play.setObjectName('main')
         self.stopBtn=button(r,'',lambda:control('Stop'))
         r.addStretch()
@@ -1107,7 +1250,13 @@ class Window(W.QWidget):
             self.themeButtons[name]=b
         bar.addStretch()
         self.choose(2 if prefs.get('meter')==2 else 1,False)
-        W.QApplication.instance().installEventFilter(self)
+        app=W.QApplication.instance()
+        self.mediaKeys=None
+        if sys.platform=='win32':
+            self.mediaKeys=MediaKeys(self)
+            app.installNativeEventFilter(self.mediaKeys)
+            app.aboutToQuit.connect(self.mediaKeys.close)
+        app.installEventFilter(self)
         self.tray=W.QSystemTrayIcon(self);self.tray.setToolTip('Kotisoitin')
         self.setTheme(prefs.get('theme','green'),False)
         self.menu=W.QMenu(self)
@@ -1298,6 +1447,15 @@ class Window(W.QWidget):
             if target is None or type(target) is W.QWidget or (isinstance(target,W.QLabel) and target is not self.art and target.mapFromGlobal(e.globalPosition().toPoint()).x()>target.fontMetrics().horizontalAdvance(target.text())+6):
                 self.flip();return True
             return False
+        if e.key() in (Q.Qt.Key_Space,Q.Qt.Key_MediaTogglePlayPause,Q.Qt.Key_MediaPlay,Q.Qt.Key_MediaPause):
+            if (W.QApplication.activeWindow() is not self
+                    or W.QApplication.activePopupWidget() or W.QApplication.activeModalWidget()):
+                return False
+            if e.modifiers()!=Q.Qt.NoModifier:return e.key()==Q.Qt.Key_Space
+            if not e.isAutoRepeat():
+                action={Q.Qt.Key_MediaPlay:'Play',Q.Qt.Key_MediaPause:'Pause'}.get(e.key(),'Toggle')
+                transport_key(action)
+            return True
         if e.key()==Q.Qt.Key_F11:
             if not self.full and not e.isAutoRepeat():self.flip()
             return True
@@ -1347,6 +1505,7 @@ class Window(W.QWidget):
     def refresh(self):
         t=track
         playing=t.state=='PLAYING'
+        if self.mediaKeys:self.mediaKeys.sync(t.state in ('PLAYING','PAUSED_PLAYBACK'))
         self.state.setText(tr({'PLAYING':'playing','PAUSED_PLAYBACK':'paused','STOPPED':'stopped'}.get(t.state,'ready')))
         self.play.setText(tr('pause' if playing else 'play'))
         self.devices.setEnabled(not playing);self.ex.setEnabled(not playing and device_id is not None)
