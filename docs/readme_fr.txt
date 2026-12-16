@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Français
+﻿Kotisoitin 3.1.1    •    Français
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Paramètres, IP locale et nom du périphérique restent dans le dossier. Pour r�
 
 Aide → docs/readme_fr.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Lire / Pause

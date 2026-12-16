@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Magyar
+﻿Kotisoitin 3.1.1    •    Magyar
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ A beállítások, helyi IP és eszköznév a programmappában vannak. Alaphelyze
 
 Súgó → docs/readme_hu.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Lejátszás / Szünet

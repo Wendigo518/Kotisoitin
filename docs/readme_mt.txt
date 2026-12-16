@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Malti
+﻿Kotisoitin 3.1.1    •    Malti
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Is-settings, l-IP lokali u l-isem tal-apparat jibqgħu fil-fowlder. Biex tirrise
 
 Għajnuna → docs/readme_mt.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Doqq / Pawża

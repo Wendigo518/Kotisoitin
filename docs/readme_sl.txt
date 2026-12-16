@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Slovenščina
+﻿Kotisoitin 3.1.1    •    Slovenščina
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Nastavitve, lokalni IP in ime naprave so v mapi programa. Za ponastavitev zaprit
 
 Pomoč → docs/readme_sl.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Predvajaj / Premor

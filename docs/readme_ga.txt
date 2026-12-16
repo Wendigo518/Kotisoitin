@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Gaeilge
+﻿Kotisoitin 3.1.1    •    Gaeilge
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Fanann socruithe, IP áitiúil agus ainm an ghléis san fhillteán. Scoir agus a
 
 Cabhair → docs/readme_ga.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Seinn / Sos

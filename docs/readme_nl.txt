@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Nederlands
+﻿Kotisoitin 3.1.1    •    Nederlands
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Instellingen, lokaal IP en apparaatnaam staan in de programmamap. Sluit af en he
 
 Help → docs/readme_nl.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Afspelen / Pauze

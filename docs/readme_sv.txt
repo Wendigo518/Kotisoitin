@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Svenska
+﻿Kotisoitin 3.1.1    •    Svenska
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Inställningar, lokal IP och enhetsnamn sparas i programmappen. Avsluta och byt 
 
 Hjälp → docs/readme_sv.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Spela / Pausa

@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    English
+﻿Kotisoitin 3.1.1    •    English
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,10 @@ Settings, local IP and device name stay in the app folder. To reset, exit and re
 
 Help → docs/readme_en.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   Kotisoitin - WINDOWS DEVICE NAME
+The PC name is visible on the LAN. Use only a trusted network. Local controllers can ask this PC to fetch public music and artwork URLs. Refresh discovery after an upgrade.
+
+Sign in to Qobuz in mconnect or BubbleUPnP. Select your PC and start a fresh track with proxying disabled. Direct playback needs a valid public HTTP or HTTPS media link. If the service requires additional authentication or the link has expired, try a fresh track or enable the phone proxy. Artwork needs an embedded picture or an image link from the controller. Never share stream URLs.
+
+Space toggles play and pause in the active player window and in fullscreen. The Play/Pause media key also works in the background during playback or pause if Windows allows registration.

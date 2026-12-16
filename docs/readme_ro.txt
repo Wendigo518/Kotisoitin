@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Română
+﻿Kotisoitin 3.1.1    •    Română
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ Setările, IP-ul local și numele dispozitivului rămân în dosar. Pentru reset
 
 Ajutor → docs/readme_ro.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Redare / Pauză

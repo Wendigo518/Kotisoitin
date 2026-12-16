@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Русский
+﻿Kotisoitin 3.1.1    •    Русский
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@ F11 → Во весь экран   •   Esc ↩
 
 Справка → docs/readme_ru.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   Воспроизвести / Пауза

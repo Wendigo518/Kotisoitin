@@ -1,4 +1,4 @@
-﻿Kotisoitin 3.0.2    •    Suomi
+﻿Kotisoitin 3.1.1    •    Suomi
 by Wendigo & ChatGPT
 Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -18,7 +18,7 @@ Avaa alla oleva osoite puhelimen selaimessa. Kotisoitin OK vahvistaa vain TCP-yh
 Palomuuri → http://<PC IPv4>:49154/test
 
 03   Toista   /   Tauko   /   Pysäytä
-Anna puhelimen UPnP-sovellukselle pääsy musiikkiin ja lähiverkkoon. Valitse Kotisoitin toistolaitteeksi ja käynnistä puhelimen paikallinen kappale. Sama puhelin tarjoaa tiedoston HTTP:llä ja ohjaa jonoa. Kelausta ei tueta. Tauoton vaihto edellyttää samaa taajuutta ja seuraavan kappaleen ennakkolähetystä.
+Anna puhelimen UPnP-sovellukselle pääsy musiikkiin ja lähiverkkoon. Valitse Kotisoitin toistolaitteeksi ja käynnistä puhelimen paikallinen kappale. Puhelin voi myös välittää palvelun antaman linkin tietokoneelle. Kelausta ei tueta. Tauoton vaihto edellyttää samaa taajuutta ja seuraavan kappaleen ennakkolähetystä.
 
 FLAC ≤ 24 bit   •   MP3   •   AAC / ADTS   •   AAC / M4A ≤ 512 MB
 Ogg Vorbis   •   Ogg Opus (48 kHz)   •   1–2 ch   •   DRM ✗   •   ALAC ✗
@@ -51,3 +51,10 @@ Asetukset, paikallinen IP ja laitteen nimi tallentuvat ohjelmakansioon. Nollaa s
 
 Ohje → docs/readme_fi.txt
 © / LGPL / BSD / MIT → LICENSES.txt
+
+09   Kotisoitin - TIETOKONEEN NIMI
+Windowsin laitenimi näkyy lähiverkossa. Käytä soitinta vain luotetussa verkossa. Verkon muut laitteet voivat pyytää soitinta hakemaan musiikkia ja kansikuvia internetistä. Jos nimi ei vaihdu, päivitä laitehaku tai käynnistä puhelinsovellus uudelleen.
+
+Kirjaudu Qobuziin mconnectissa tai BubbleUPnP:ssä. Valitse oikea Kotisoitin ja käynnistä uusi kappale ilman välityspalvelinta. Soitin voi avata suoran julkisen HTTP- tai HTTPS-linkin. Kirjautumista vaativa tai vanhentunut osoite voi edellyttää uutta toistopyyntöä tai puhelimen välitystoimintoa. Kansikuva tarvitaan musiikkitiedostossa tai ohjaimen lähettämänä linkkinä. Älä julkaise toisto-osoitteita.
+
+Välilyönti vaihtaa toiston ja tauon välillä aktiivisessa ikkunassa ja koko näytöllä. Play/Pause-medianäppäin toimii myös taustalla toiston ja tauon aikana, jos Windows sallii sen varaamisen.

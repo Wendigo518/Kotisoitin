@@ -1,4 +1,4 @@
-﻿‏Kotisoitin 3.0.2    •    العربية
+﻿‏Kotisoitin 3.1.1    •    العربية
 ‎by Wendigo & ChatGPT
 ‎Windows 11 x64    |    UPnP / DLNA    |    USB DAC / WASAPI
 
@@ -51,3 +51,9 @@
 
 ‏مساعدة → docs/readme_ar.txt
 ‎© / LGPL / BSD / MIT → LICENSES.txt
+
+09   UPnP → Kotisoitin - <Windows PC>
+Qobuz → mconnect / BubbleUPnP → Kotisoitin
+HTTP (80) / HTTPS (443)   •   JPEG / PNG / WebP
+
+␣  /  ⏯   →   تشغيل / إيقاف مؤقت
