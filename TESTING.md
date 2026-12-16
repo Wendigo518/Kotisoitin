@@ -1,4 +1,4 @@
-# Kotisoitin 3.0.2 release checks
+# Kotisoitin 3.1.1 release checks
 
 Use a fresh writable folder on Windows 11 x64. Keep the original ZIP unchanged. Test on a trusted private network with the phone and PC on the same LAN.
 

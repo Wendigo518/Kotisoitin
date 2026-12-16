@@ -19,6 +19,12 @@ Pura Releases-osion Windows-paketti kirjoitettavaan kansioon ja avaa Kotisoitin.
 ## Privacy and support
 Local devices can control playback without a password. Avoid public networks and port forwarding. The player saves settings including local network and device information in settings.json. Optional launch at login uses the Windows Run key. Disable it before moving the folder. Never upload your used player folder. Remove names, IP addresses, media URLs and paths from issue reports.
 
+## 3.1.1
+Space toggles playback in the focused player, including fullscreen. The combined Windows Play/Pause key is registered during playback and pause if available. Stop releases the key. Previous and Next remain unassigned.
+
+## 3.1.0
+The LAN name now includes the Windows device name. A controller can provide direct HTTP or HTTPS audio and artwork links on standard public ports. The controller handles Qobuz sign-in. Direct playback depends on the controller supplying a playable URL and the service accepting it. No credential entry or Qobuz account is needed in Kotisoitin. Use only a trusted LAN. Devices here can tell your PC to fetch public media. Treat stream links as private.
+
 ## 3.0.2
 The audio adapter uses an audio-only FFmpeg build for AAC, MP3, Opus and Vorbis. FLAC uses miniaudio. Cover images are passed to Qt. No PyAV or external video codecs are required.
 
